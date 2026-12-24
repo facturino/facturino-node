@@ -711,6 +711,21 @@ export interface JobResponse {
   expiresAt?: string
   /** `invoice_export` only: `true` when the archive was limited to 5 000 pieces. */
   truncated?: boolean
+  /** `data_export` only: the export that was requested. */
+  export_type?: DataExportType
+  /** `data_export` only: data rows written to the file, header excluded. Present once the file is ready. */
+  rows?: number
+  /** `data_export` only: sums of the exported rows, in integer cents. */
+  totals?: ExportTotals
+  /**
+   * Files of a finished export, each with its own signed URL (valid one hour):
+   * one for a data export or a single archive, several for a split archive.
+   * Empty until the job is finished and once the files are deleted (7 days
+   * after the end of the job). Returned by `exports.getExportStatus()` only.
+   */
+  files?: ExportFile[]
+  /** `invoice_export` created with `split: true`: `true` when the archive is split. */
+  split?: boolean
 }
 
 export interface PaymentLinkResponse {
@@ -1626,6 +1641,126 @@ export interface InvoiceExportParams {
    * status is exported and credit notes are included too.
    */
   statuses?: string[]
+  /**
+   * `true` writes the whole selection as several ZIP files of at most 1 000
+   * pieces each, instead of one archive capped at 5 000 pieces. `period_start`
+   * and `period_end` are then required (24 months at most) and the request
+   * counts against the daily quota of data exports. Read the files from
+   * `files` on the finished job.
+   */
+  split?: boolean
+}
+
+/** Data an export can write. */
+export type DataExportType = 'invoices' | 'invoice_lines' | 'credit_notes' | 'payments'
+
+/** File format: `fr` opens in a French spreadsheet, `intl` is meant for programs. */
+export type DataExportLocale = 'fr' | 'intl'
+
+/** Body of `exports.create()`. */
+export interface DataExportCreateParams {
+  /** The export requested. */
+  type: DataExportType
+  /** First day of the period (inclusive), `YYYY-MM-DD`. */
+  period_start: string
+  /** Last day of the period (inclusive), `YYYY-MM-DD`, at most 24 months after `period_start`. */
+  period_end: string
+  /** Statuses to keep, among those `exports.listTypes()` lists for the export. Not applicable to `payments`. */
+  statuses?: string[]
+  /** Restrict the export to one customer (`cus_…`). */
+  customer_id?: string
+  /** Columns to write, in this order, among the keys listed by `exports.listTypes()`. Paid plans only. */
+  columns?: string[]
+  /** File format. Defaults to `fr`. */
+  locale?: DataExportLocale
+}
+
+/**
+ * Sums of the exported rows, in integer cents: `totalHT`, `totalVAT` and
+ * `totalTTC` for invoices, invoice lines and credit notes; `amount` for
+ * payments, where a refund is negative.
+ */
+export interface ExportTotals {
+  totalHT?: number
+  totalVAT?: number
+  totalTTC?: number
+  amount?: number
+}
+
+/** One file of a finished export. */
+export interface ExportFile {
+  /** File name proposed for the download. */
+  name: string
+  /** Signed download URL, valid one hour. */
+  download_url: string
+  /** Size in bytes, `null` when unknown. */
+  size: number | null
+}
+
+/** The job opened by `exports.create()`. Read the file with `exports.getExportStatus()` once it is finished. */
+export interface DataExportJob {
+  id: string
+  object: 'job'
+  type: 'data_export'
+  status: JobStatus
+  export_type: DataExportType
+  period_start: string
+  period_end: string
+  /** Columns written, in file order. */
+  columns: string[]
+  locale: DataExportLocale
+  /**
+   * `true` when an identical request over a closed period was satisfied by a
+   * file already prepared less than 7 days ago: the job returned is that of the
+   * file (`status: 'completed'`), nothing is created and the daily quota is
+   * untouched.
+   */
+  reused?: boolean
+  created?: string
+  /** Present when the job is already finished (`reused: true`). */
+  rows?: number
+  totals?: ExportTotals
+}
+
+/** One column of a data export. */
+export interface ExportColumn {
+  /** Stable identifier: the header of the `intl` file and the value to pass in `columns`. */
+  key: string
+  /** French label, header of the `fr` file. */
+  label: string
+  /** How the value is written. Open string: new natures may be added. */
+  nature: 'text' | 'code' | 'amount' | 'quantity' | 'rate' | 'integer' | 'date' | (string & {})
+  /** The column belongs to the default selection. */
+  default: boolean
+}
+
+/** A data export: its columns, filterable statuses, the sums its job carries, and what the key can do with it. */
+export interface ExportType {
+  object: 'export_type'
+  type: DataExportType
+  /** French label. */
+  label: string
+  /** Lowest plan that opens this export; `essential` also covers Pro and Cabinets. */
+  minimum_plan: 'free' | 'essential' | (string & {})
+  /** The export is open to the plan of the key. */
+  available: boolean
+  /** The key can choose its columns (paid plans). Otherwise only the default columns are exported. */
+  columns_selectable: boolean
+  /** Values the `statuses` filter accepts, or `null` when the filter does not apply (payments). */
+  statuses: string[] | null
+  /** Sums carried by the finished job (`totals`). */
+  totals: Array<'totalHT' | 'totalVAT' | 'totalTTC' | 'amount'>
+  columns: ExportColumn[]
+}
+
+/** Catalogue returned by `exports.listTypes()`. */
+export interface ExportTypeList {
+  object: 'list'
+  data: ExportType[]
+  /** Always `false`: the catalogue fits in one page. */
+  has_more: boolean
+  /** Exports the company can create per Paris calendar day, in the mode of the key. */
+  daily_limit: number
 }
 
 // ---------------------------------------------------------------------------
@@ -1861,7 +1996,25 @@ export interface ReceivedInvoiceListParams extends PaginationParams {
 }
 
 export interface ReceivedInvoiceRefuseParams {
+  /** Reason in plain words, passed on to the sender. 1 to 500 characters. */
   reason: string
+  /**
+   * Optional reason code, passed unchanged to the platform with the `fr:210`
+   * (Refused) status, for example `MONTANTTOTAL_ERR`. It must belong to the
+   * official list of reasons for that status, which the platform checks. At
+   * most 32 characters: a longer code is refused with a 422.
+   */
+  reasonCode?: string
+}
+
+export interface ReceivedInvoiceSuspendParams {
+  /**
+   * Optional reason code, passed unchanged to the platform with the `fr:208`
+   * (Suspended) status, for example `JUSTIF_ABS`. It must belong to the
+   * official list of reasons for that status, which the platform checks. At
+   * most 32 characters: a longer code is refused with a 422.
+   */
+  reasonCode?: string
 }
 
 export interface ReceivedInvoiceRecordPaymentParams {
@@ -3156,6 +3309,134 @@ export interface SellerTaxProfile extends Record<string, unknown> {
   /** Local-tax registrations; absent on older profiles. */
   localTaxRegistrations?: LocalTaxRegistration[]
 }
+
+// ---------------------------------------------------------------------------
+// Seller tax profile revisions
+// ---------------------------------------------------------------------------
+
+/** VAT regime declared by the seller. */
+export type TaxProfileVatRegime = 'normal_monthly' | 'normal_quarterly' | 'simplified' | 'franchise'
+
+/** Size category of the seller's company. */
+export type TaxProfileSizeCategory = 'micro' | 'sme' | 'mid_cap' | 'large'
+
+/** `declared` by the seller, or `sandbox_default` (the fictitious revision a test key writes when none was declared). */
+export type TaxProfileOrigin = 'declared' | 'sandbox_default'
+
+/** An establishment of the seller: country (ISO 3166-1 alpha-2) and postal code. */
+export interface TaxProfileEstablishment {
+  country: string
+  postalCode: string | null
+}
+
+/** Dated option to tax B2C supplies at destination. Civil dates `YYYY-MM-DD`. */
+export interface TaxProfileDestinationOption {
+  effectiveFrom: string
+  effectiveTo: string | null
+  declaredAt: string
+}
+
+/** One-stop-shop registration. Civil dates `YYYY-MM-DD`. */
+export interface TaxProfileOssRegistration {
+  scheme: 'union' | 'non_union'
+  memberStateOfIdentification: string
+  reference: string | null
+  effectiveFrom: string
+  effectiveTo: string | null
+}
+
+/** VAT registration in another member state. Civil dates `YYYY-MM-DD`. */
+export interface TaxProfileLocalVatRegistration {
+  memberState: string
+  reference: string
+  effectiveFrom: string
+  effectiveTo: string | null
+}
+
+/** B2C declarations for supplies to consumers of other member states. */
+export interface TaxProfileEuB2cDestination {
+  destinationOption: TaxProfileDestinationOption | null
+  ossRegistrations: TaxProfileOssRegistration[]
+  localVatRegistrations: TaxProfileLocalVatRegistration[]
+  declaredAt: string
+}
+
+/**
+ * One dated revision of the seller's tax profile — the fiscal situation every
+ * tax decision rests on. A revision is never modified: a change is a new
+ * revision (`taxProfiles.create()`).
+ *
+ * Not to be confused with {@link SellerTaxProfile}, the snapshot frozen inside
+ * a tax decision.
+ */
+export interface TaxProfile {
+  id: string
+  object: 'seller_tax_profile'
+  companyId: string
+  livemode: boolean
+  origin: TaxProfileOrigin
+  /** Rank of the revision for this company. */
+  revision: number
+  establishment: TaxProfileEstablishment
+  additionalEstablishments: TaxProfileEstablishment[]
+  vatRegime: TaxProfileVatRegime
+  franchiseEnBase: boolean
+  vatOnDebits: boolean
+  euB2cDestination: TaxProfileEuB2cDestination | null
+  localTaxRegistrations: LocalTaxRegistration[]
+  sizeCategory: TaxProfileSizeCategory
+  voluntaryEarlyAdoption: boolean
+  supportedSupplyCategories: SupplyCategory[]
+  priceMode: PriceMode
+  rulesVersion: string
+  /** First day the revision governs decisions, `YYYY-MM-DD`. */
+  effectiveFrom: string
+  /** Day the revision ends, or `null` for an open revision. */
+  effectiveTo: string | null
+  created: string
+  updated: string
+}
+
+/**
+ * Body of `taxProfiles.create()`. Five declarations are required because only
+ * the seller can make them: `vatRegime`, `sizeCategory`,
+ * `supportedSupplyCategories`, `priceMode` and `effectiveFrom`. Every other
+ * field is optional and, when omitted, takes the value of an untouched settings
+ * screen (the absence of a declaration, never a choice made for the seller).
+ */
+export interface TaxProfileCreateParams {
+  vatRegime: TaxProfileVatRegime
+  sizeCategory: TaxProfileSizeCategory
+  /** 1 to 5 supply categories the seller invoices. */
+  supportedSupplyCategories: SupplyCategory[]
+  priceMode: PriceMode
+  /** First day the revision governs decisions, `YYYY-MM-DD`. From 2021-07-01. */
+  effectiveFrom: string
+  /** Defaults to the country and postal code of the company address. */
+  establishment?: TaxProfileEstablishment
+  /** At most 50. Defaults to none. */
+  additionalEstablishments?: TaxProfileEstablishment[]
+  /** Defaults to `true` for `franchise`, `false` otherwise. */
+  franchiseEnBase?: boolean
+  /** Defaults to `false`. */
+  vatOnDebits?: boolean
+  /** Defaults to `null`. */
+  euB2cDestination?: TaxProfileEuB2cDestination | null
+  /** At most 10. Defaults to none. */
+  localTaxRegistrations?: LocalTaxRegistration[]
+  /** Defaults to `false`. */
+  voluntaryEarlyAdoption?: boolean
+  /** Day the revision ends. Defaults to `null` (open revision). */
+  effectiveTo?: string | null
+  /**
+   * Close the open revision the day the new one starts (only its end date
+   * changes). Defaults to `false`: a period already covered answers 409.
+   */
+  closePreviousOpenRevision?: boolean
+}
+
+/** Query of `taxProfiles.list()`. */
+export type TaxProfileListParams = PaginationParams
 
 /**
  * An immutable fiscal position.

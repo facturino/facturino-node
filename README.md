@@ -765,6 +765,114 @@ to `POST /v1/tax-decisions` still requires `category`, under both sources.**
 Historical decision lines keep their category. API contract date remains
 2026-09-01.
 
+## Seller tax profile
+
+A tax decision rests on the seller's tax profile: VAT regime, size, what the
+company invoices and its price policy. The profile is a series of dated,
+immutable **revisions**. A change is a new revision; nothing is rewritten.
+
+```typescript
+const profile = await facturino.taxProfiles.create(companyId, {
+  vatRegime: 'normal_monthly',            // five declarations are required:
+  sizeCategory: 'sme',                    // only the seller can make them
+  supportedSupplyCategories: ['goods', 'services'],
+  priceMode: 'tax_exclusive',
+  effectiveFrom: '2026-12-01',
+  // Every other field is optional and defaults to a neutral value.
+  // closePreviousOpenRevision: true,     // end the open revision the day this one starts
+})
+
+const page = await facturino.taxProfiles.list(companyId)           // most recent first
+for await (const revision of facturino.taxProfiles.list(companyId)) { /* every page */ }
+const revision = await facturino.taxProfiles.get(companyId, profile.id)  // `retrieve` is an alias
+```
+
+A period already covered by another revision answers `409`
+(`error.issues[0].code` is `overlapping_revision`). Other refusals answer `422`
+with `error.issues[0].code` set to `invalid_effective_period`,
+`incoherent_declaration`, `unsupported_ruleset` or `revision_already_used`, and
+`error.param` naming the field to correct. The key must not be restricted and
+`companyId` must be the company of the key.
+
+With a test key, a company that declared no revision is not blocked: the first
+tax decision writes a fictitious revision with `origin: 'sandbox_default'`. It
+is not the seller's real situation. A live key without a declared revision gets
+`422 tax_profile_missing`.
+
+`TaxProfile` is the revision. It is distinct from `SellerTaxProfile`, the
+snapshot frozen inside a tax decision.
+
+## Data exports
+
+`exports.create()` writes invoices, invoice lines, credit notes or payments over
+a period (24 months at most) as one CSV file. The job is asynchronous: follow it
+with `exports.getExportStatus()`, or wait for the `export.ready` webhook event.
+
+```typescript
+const catalogue = await facturino.exports.listTypes()
+// catalogue.daily_limit, and for each export: available, columns_selectable,
+// statuses, totals and columns { key, label, nature, default }
+
+const job = await facturino.exports.create({
+  type: 'invoices',
+  period_start: '2026-01-01',
+  period_end: '2026-12-31',
+  statuses: ['paid', 'partially_paid'],   // optional
+  customer_id: 'cus_xxx',                 // optional
+  columns: ['number', 'issue_date', 'total_ttc'],  // optional, paid plans
+  locale: 'intl',                         // optional: 'fr' (default) or 'intl'
+})
+
+let status = await facturino.exports.getExportStatus(job.id)
+while (status.status === 'pending' || status.status === 'processing') {
+  await new Promise((resolve) => setTimeout(resolve, 2000))
+  status = await facturino.exports.getExportStatus(job.id)
+}
+console.log(status.rows, status.totals)   // totals are integer cents
+for (const file of status.files ?? []) console.log(file.name, file.size, file.download_url)
+```
+
+`invoices` and `credit_notes` are open to every plan on their default columns;
+`invoice_lines`, `payments` and the choice of `columns` need a paid plan (`402
+plan_limit_error`). A company can create 3 exports per day on the free plan and
+50 on a paid plan, per mode and per Paris calendar day (`402` with code
+`quota_exceeded` beyond). An identical request over a closed period whose file
+is less than 7 days old returns that job with `reused: true`, without using the
+quota. `files` holds one signed URL per file, valid one hour; it is empty until
+the job is finished and again 7 days after.
+
+The invoices ZIP takes `split: true` to write the whole selection, without the
+5 000-piece cap, as several files of at most 1 000 pieces each. The period is
+then required and the request counts against the same daily quota:
+
+```typescript
+const archive = await facturino.exports.exportInvoices({
+  period_start: '2025-01-01',
+  period_end: '2026-12-31',
+  split: true,
+})
+const done = await facturino.exports.getExportStatus(archive.id)  // done.files: one entry per ZIP
+```
+
+The `export.ready` event data carries `export_type`, `rows` and `totals` for a
+data export, and `parts` for a split archive. Read the job back with
+`exports.getExportStatus(event.data.id)` for the signed URLs.
+
+## Received invoices: reason codes
+
+`receivedInvoices.refuse()` and `receivedInvoices.suspend()` accept an optional
+`reasonCode`, passed unchanged to the platform with the `fr:210` (refused) or
+`fr:208` (suspended) status. It must belong to the official list of reasons for
+that status; the platform checks it. 32 characters at most (`422` beyond).
+
+```typescript
+await facturino.receivedInvoices.refuse('rec_xxx', {
+  reason: 'The total does not match the order.',
+  reasonCode: 'MONTANTTOTAL_ERR',
+})
+await facturino.receivedInvoices.suspend('rec_xxx', { reasonCode: 'JUSTIF_ABS' })
+```
+
 ## E-reporting declarations
 
 Declarations expose the following read-only fields alongside `state` and
@@ -853,8 +961,17 @@ facturino.recurringInvoices.resume('rec_xxx')
 facturino.ereporting.createDeclaration(params)
 facturino.ereporting.submitDeclaration('erp_xxx')
 
+// Seller tax profile (dated revisions, immutable)
+facturino.taxProfiles.create(companyId, params)
+facturino.taxProfiles.list(companyId)
+facturino.taxProfiles.get(companyId, 'stp_xxx')
+
 // Exports
 facturino.exports.generateFec({ period_start: '2026-01-01', period_end: '2026-12-31' })
+facturino.exports.listTypes()
+facturino.exports.create({ type: 'invoices', period_start: '2026-01-01', period_end: '2026-12-31' })
+facturino.exports.exportInvoices({ period_start, period_end, split: true })
+facturino.exports.getExportStatus('job_xxx')   // rows, totals, files
 
 // Jobs
 facturino.jobs.poll('job_xxx')  // wait for async completion

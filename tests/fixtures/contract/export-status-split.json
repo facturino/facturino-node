@@ -1,0 +1,24 @@
+{
+  "id": "job_b2c3d4e5f60718293a4b5c6d7e8f90a1",
+  "object": "job",
+  "type": "invoice_export",
+  "status": "completed",
+  "progress": 100,
+  "error": null,
+  "created": "2027-01-05T10:00:00.000Z",
+  "truncated": false,
+  "download_url": "https://files.example/factures-2025-01-01_2026-12-31-partie-001.zip?signature=…",
+  "expires_in": 3600,
+  "files": [
+    {
+      "name": "factures-2025-01-01_2026-12-31-partie-001.zip",
+      "download_url": "https://files.example/factures-2025-01-01_2026-12-31-partie-001.zip?signature=…",
+      "size": 524288000
+    },
+    {
+      "name": "factures-2025-01-01_2026-12-31-partie-002.zip",
+      "download_url": "https://files.example/factures-2025-01-01_2026-12-31-partie-002.zip?signature=…",
+      "size": 188743680
+    }
+  ]
+}

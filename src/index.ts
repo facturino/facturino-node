@@ -19,6 +19,7 @@ import { Reporting } from './resources/reporting.js'
 import { AccountResource } from './resources/account.js'
 import { Billing } from './resources/billing.js'
 import { TaxDecisions } from './resources/taxDecisions.js'
+import { TaxProfiles } from './resources/taxProfiles.js'
 import { EuThresholdLedgers } from './resources/euThresholdLedgers.js'
 import { Usage } from './resources/usage.js'
 import { Validate } from './resources/validate.js'
@@ -47,6 +48,8 @@ class Facturino {
   readonly reference: Reference
   readonly sandbox: Sandbox
   readonly taxDecisions: TaxDecisions
+  /** Dated revisions of a company's seller tax profile. */
+  readonly taxProfiles: TaxProfiles
   /** Annual ledger of the common EUR 10,000 threshold. */
   readonly euThresholdLedgers: EuThresholdLedgers
   readonly usage: Usage
@@ -78,6 +81,7 @@ class Facturino {
     this.reference = new Reference(client)
     this.sandbox = new Sandbox(client)
     this.taxDecisions = new TaxDecisions(client)
+    this.taxProfiles = new TaxProfiles(client)
     this.euThresholdLedgers = new EuThresholdLedgers(client)
     this.usage = new Usage(client)
     this.validate = new Validate(client)
@@ -204,6 +208,16 @@ export type {
   CompanyUpdateParams,
   CgvResponse,
   FecExportParams,
+  InvoiceExportParams,
+  DataExportType,
+  DataExportLocale,
+  DataExportCreateParams,
+  DataExportJob,
+  ExportTotals,
+  ExportFile,
+  ExportColumn,
+  ExportType,
+  ExportTypeList,
   EReportingType,
   EReportingStatus,
   EReportingState,
@@ -226,6 +240,7 @@ export type {
   ReceivedInvoice,
   ReceivedInvoiceListParams,
   ReceivedInvoiceRefuseParams,
+  ReceivedInvoiceSuspendParams,
   ReceivedInvoiceRecordPaymentParams,
   ReceivedInvoiceActionResponse,
   VatReportParams,
@@ -285,6 +300,17 @@ export type {
   TaxDecisionVatBreakdownEntry,
   LocalTaxRegistration,
   SellerTaxProfile,
+  TaxProfile,
+  TaxProfileCreateParams,
+  TaxProfileListParams,
+  TaxProfileVatRegime,
+  TaxProfileSizeCategory,
+  TaxProfileOrigin,
+  TaxProfileEstablishment,
+  TaxProfileDestinationOption,
+  TaxProfileOssRegistration,
+  TaxProfileLocalVatRegistration,
+  TaxProfileEuB2cDestination,
   LocationEvidenceKind,
   LocationEvidenceParam,
   LocationEvidenceResult,

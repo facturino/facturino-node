@@ -1,0 +1,26 @@
+{
+  "id": "job_5d1f2a3b4c6e7f8091a2b3c4d5e6f708",
+  "object": "job",
+  "type": "data_export",
+  "status": "completed",
+  "progress": 100,
+  "error": null,
+  "created": "2027-01-05T09:00:00.000Z",
+  "truncated": false,
+  "download_url": "https://files.example/factures-2026-01-01_2026-12-31.csv?signature=…",
+  "expires_in": 3600,
+  "export_type": "invoices",
+  "rows": 15000,
+  "totals": {
+    "totalHT": 100000010,
+    "totalVAT": 20000002,
+    "totalTTC": 120000012
+  },
+  "files": [
+    {
+      "name": "factures-2026-01-01_2026-12-31.csv",
+      "download_url": "https://files.example/factures-2026-01-01_2026-12-31.csv?signature=…",
+      "size": 2048
+    }
+  ]
+}

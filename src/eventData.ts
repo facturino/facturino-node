@@ -141,10 +141,27 @@ export interface RecurringFailedWebhookData {
   error: string
 }
 
+/**
+ * Data of `export.ready`. `id` is the job: read it back with
+ * `exports.getExportStatus()` for the signed URLs.
+ */
 export interface ExportWebhookData {
   id: string
   object: "export"
   count: number
+  /** Data export only: the export requested. */
+  export_type?: "invoices" | "invoice_lines" | "credit_notes" | "payments"
+  /** Data export only: lines written to the file, header excluded. */
+  rows?: number
+  /** Data export only: sums of the exported rows, in integer cents (`totalHT`, `totalVAT`, `totalTTC`, or `amount` for payments). */
+  totals?: {
+    totalHT?: number
+    totalVAT?: number
+    totalTTC?: number
+    amount?: number
+  }
+  /** Split invoices archive only: number of ZIP files. `count` then counts the pieces processed across all files. */
+  parts?: number
 }
 
 export interface SubscriptionWebhookData {

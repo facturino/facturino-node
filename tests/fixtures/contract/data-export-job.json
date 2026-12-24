@@ -1,0 +1,26 @@
+{
+  "id": "job_5d1f2a3b4c6e7f8091a2b3c4d5e6f708",
+  "object": "job",
+  "type": "data_export",
+  "status": "pending",
+  "export_type": "invoices",
+  "period_start": "2026-01-01",
+  "period_end": "2026-12-31",
+  "columns": [
+    "number",
+    "type",
+    "status",
+    "issue_date",
+    "due_date",
+    "customer_name",
+    "customer_siren",
+    "total_ht",
+    "total_vat",
+    "total_ttc",
+    "amount_paid",
+    "amount_due"
+  ],
+  "locale": "fr",
+  "reused": false,
+  "created": "2027-01-05T09:00:00.000Z"
+}

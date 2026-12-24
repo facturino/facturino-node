@@ -1,0 +1,159 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "export_type",
+      "type": "invoices",
+      "label": "Factures",
+      "minimum_plan": "free",
+      "available": true,
+      "columns_selectable": true,
+      "statuses": [
+        "finalized",
+        "sent",
+        "sending",
+        "deposited",
+        "transmitted",
+        "rejected",
+        "available",
+        "received",
+        "approved",
+        "refused",
+        "suspended",
+        "partially_paid",
+        "paid",
+        "overdue"
+      ],
+      "totals": [
+        "totalHT",
+        "totalVAT",
+        "totalTTC"
+      ],
+      "columns": [
+        {
+          "key": "number",
+          "label": "Numéro",
+          "nature": "text",
+          "default": true
+        },
+        {
+          "key": "customer_siren",
+          "label": "SIREN client",
+          "nature": "text",
+          "default": true
+        },
+        {
+          "key": "vat_8_5",
+          "label": "TVA à 8,5 %",
+          "nature": "amount",
+          "default": false
+        }
+      ]
+    },
+    {
+      "object": "export_type",
+      "type": "invoice_lines",
+      "label": "Lignes de factures",
+      "minimum_plan": "essential",
+      "available": true,
+      "columns_selectable": true,
+      "statuses": [
+        "finalized",
+        "sent",
+        "sending",
+        "deposited",
+        "transmitted",
+        "rejected",
+        "available",
+        "received",
+        "approved",
+        "refused",
+        "suspended",
+        "partially_paid",
+        "paid",
+        "overdue"
+      ],
+      "totals": [
+        "totalHT",
+        "totalVAT",
+        "totalTTC"
+      ],
+      "columns": [
+        {
+          "key": "document_number",
+          "label": "Pièce",
+          "nature": "text",
+          "default": true
+        },
+        {
+          "key": "line_number",
+          "label": "Rang",
+          "nature": "integer",
+          "default": true
+        }
+      ]
+    },
+    {
+      "object": "export_type",
+      "type": "credit_notes",
+      "label": "Avoirs",
+      "minimum_plan": "free",
+      "available": true,
+      "columns_selectable": true,
+      "statuses": [
+        "finalized",
+        "credit_deposited",
+        "credit_transmitted",
+        "credit_approved",
+        "credit_refused"
+      ],
+      "totals": [
+        "totalHT",
+        "totalVAT",
+        "totalTTC"
+      ],
+      "columns": [
+        {
+          "key": "number",
+          "label": "Numéro",
+          "nature": "text",
+          "default": true
+        },
+        {
+          "key": "related_invoice_number",
+          "label": "Facture liée",
+          "nature": "text",
+          "default": true
+        }
+      ]
+    },
+    {
+      "object": "export_type",
+      "type": "payments",
+      "label": "Paiements",
+      "minimum_plan": "essential",
+      "available": true,
+      "columns_selectable": true,
+      "statuses": null,
+      "totals": [
+        "amount"
+      ],
+      "columns": [
+        {
+          "key": "payment_date",
+          "label": "Date",
+          "nature": "date",
+          "default": true
+        },
+        {
+          "key": "amount",
+          "label": "Montant",
+          "nature": "amount",
+          "default": true
+        }
+      ]
+    }
+  ],
+  "has_more": false,
+  "daily_limit": 50
+}

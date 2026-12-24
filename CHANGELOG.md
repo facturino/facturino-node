@@ -4,6 +4,20 @@ All notable changes to `@facturino/node` are documented here. This project
 adheres to [Semantic Versioning](https://semver.org/) and
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.14.0] - 2026-12-24
+
+### Added
+- `taxProfiles.create(companyId, params, options?)`, `taxProfiles.list(companyId, params?)` and `taxProfiles.get(companyId, profileId)` (`retrieve` alias): declare, list and read the dated revisions of the seller tax profile (`/v1/companies/{id}/tax-profiles`). `list()` paginates like the other lists. New exported types `TaxProfile`, `TaxProfileCreateParams`, `TaxProfileListParams` and the types of its fields. `TaxProfile` is the revision; `SellerTaxProfile` stays the snapshot frozen inside a tax decision.
+- `exports.listTypes()`: the catalogue of data exports (columns, filterable statuses, sums carried by the job, `available`, `columns_selectable`, `daily_limit`).
+- `exports.create(params, options?)`: export invoices, invoice lines, credit notes or payments over a period as a CSV file, with `statuses`, `customer_id`, `columns` and `locale`. Returns a `DataExportJob`, with `reused: true` when a ready file answers an identical request.
+- `rows`, `totals`, `files` and `export_type` on the job returned by `exports.getExportStatus()`: lines written, sums in cents, and one signed URL per file. New types `DataExportCreateParams`, `DataExportJob`, `ExportType`, `ExportTypeList`, `ExportColumn`, `ExportFile` and `ExportTotals`.
+- `split` on `exports.exportInvoices()`: write the whole selection as several ZIP files of at most 1 000 pieces. `split` is also read on the accepted job. `InvoiceExportParams` is now exported.
+- `reasonCode` on `receivedInvoices.refuse()`, and an optional second parameter on `receivedInvoices.suspend(id, params?)` carrying `reasonCode` (new `ReceivedInvoiceSuspendParams` type). The code is passed unchanged to the platform with the status.
+- `ExportWebhookData` (`export.ready`) carries the optional `export_type`, `rows`, `totals` and `parts`.
+
+### Documentation
+- The README documents the seller tax profile, data exports and reason codes. Every addition is optional or new: code written against 2.13.0 compiles unchanged.
+
 ## [2.13.0] - 2026-11-13
 
 ### Fixed

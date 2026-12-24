@@ -1,0 +1,22 @@
+{
+  "id": "job_7a8b9c0d1e2f30415263748596a7b8c9",
+  "object": "job",
+  "type": "data_export",
+  "status": "completed",
+  "export_type": "payments",
+  "period_start": "2026-11-01",
+  "period_end": "2026-11-30",
+  "columns": [
+    "payment_date",
+    "amount",
+    "method",
+    "invoice_number"
+  ],
+  "locale": "fr",
+  "reused": true,
+  "created": "2026-12-02T08:15:00.000Z",
+  "rows": 212,
+  "totals": {
+    "amount": 4873050
+  }
+}
